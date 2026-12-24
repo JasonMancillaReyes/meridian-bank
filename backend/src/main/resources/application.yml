@@ -21,7 +21,15 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   jwt:
     secret: ${JWT_SECRET}
-    expiration-seconds: ${JWT_EXPIRATION_SECONDS:3600}
+    expiration-seconds: ${JWT_EXPIRATION_SECONDS:900}
+    refresh-expiration-seconds: ${REFRESH_TOKEN_EXPIRATION_SECONDS:604800}
+  cookie:
+    secure: ${COOKIE_SECURE:false}
+    same-site: ${COOKIE_SAME_SITE:Lax}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    auth-max-requests: ${AUTH_RATE_LIMIT_MAX:15}
+    window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:60}
   account:
     initial-balance: ${INITIAL_ACCOUNT_BALANCE:1000.0000}
 
