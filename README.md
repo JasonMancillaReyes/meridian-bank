@@ -12,18 +12,20 @@ Estructura base del backend para **Meridian Bank**, un monolito modular en **Jav
 - `service`: lógica de negocio (`AuthService` con registro, cuenta inicial automática, login y `audit_logs`).
 - `db/migration/V1__init_schema.sql`: migración inicial de Flyway (`users`, `accounts`, `transactions`, `audit_logs`).
 
-## Endpoints disponibles (Fases 2 y 3)
+## Endpoints disponibles
 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
 | `GET` | `/actuator/health` | Público | Healthcheck / wake-up (`{"status":"UP"}`) |
-| `POST` | `/api/v1/auth/register` | Público | Registra usuario, crea cuenta inicial USD y devuelve JWT |
-| `POST` | `/api/v1/auth/login` | Público | Autentica credenciales y devuelve JWT |
-| `GET` | `/api/v1/auth/me` | Bearer JWT | Devuelve el usuario autenticado y sus cuentas |
-| `GET` | `/api/v1/accounts` | Bearer JWT | Lista las cuentas del usuario autenticado |
-| `GET` | `/api/v1/accounts/{accountId}` | Bearer JWT | Detalle de una cuenta propia |
-| `GET` | `/api/v1/accounts/{accountId}/transactions` | Bearer JWT | Historial paginado (`page`, `size`) con dirección `INCOMING`/`OUTGOING` |
-| `POST` | `/api/v1/transfers` | Bearer JWT + `Idempotency-Key` | Transferencia atómica e idempotente con bloqueo optimista (`@Version`) |
+| `POST` | `/api/v1/auth/register` | Público (rate-limited) | Registra usuario, crea cuenta inicial USD y emite cookies `HttpOnly` |
+| `POST` | `/api/v1/auth/login` | Público (rate-limited) | Autentica credenciales y emite cookies `HttpOnly` |
+| `POST` | `/api/v1/auth/refresh` | Cookie refresh (rate-limited) | Rota el refresh token y emite nuevo access JWT |
+| `POST` | `/api/v1/auth/logout` | Público | Revoca el refresh token y limpia las cookies de sesión |
+| `GET` | `/api/v1/auth/me` | Cookie `HttpOnly` o Bearer JWT | Devuelve el usuario autenticado y sus cuentas |
+| `GET` | `/api/v1/accounts` | Cookie `HttpOnly` o Bearer JWT | Lista las cuentas del usuario autenticado |
+| `GET` | `/api/v1/accounts/{accountId}` | Cookie `HttpOnly` o Bearer JWT | Detalle de una cuenta propia |
+| `GET` | `/api/v1/accounts/{accountId}/transactions` | Cookie `HttpOnly` o Bearer JWT | Historial paginado (`page`, `size`) con dirección `INCOMING`/`OUTGOING` |
+| `POST` | `/api/v1/transfers` | Cookie `HttpOnly` o Bearer JWT + `Idempotency-Key` | Transferencia atómica e idempotente con bloqueo optimista (`@Version`) |
 
 ## Arranque en frío (Cold Start en Render Free Tier)
 
@@ -105,8 +107,28 @@ Debe incluir la cabecera `Access-Control-Allow-Origin: http://localhost:5173`.
 | `PORT` | Puerto HTTP del backend | `8080` |
 | `CORS_ALLOWED_ORIGINS` | Orígenes permitidos separados por coma | `http://localhost:5173` |
 | `JWT_SECRET` | Secreto HMAC-SHA256 para firmar JWT (mínimo 32 bytes) | *(obligatoria en `application.yml`, definida en `.env`)* |
-| `JWT_EXPIRATION_SECONDS` | Tiempo de expiración del access token en segundos | `3600` |
+| `JWT_EXPIRATION_SECONDS` | Tiempo de expiración del access token en segundos | `900` |
+| `REFRESH_TOKEN_EXPIRATION_SECONDS` | Tiempo de expiración del refresh token en segundos | `604800` |
+| `COOKIE_SECURE` | Marca `Secure` en cookies (`true` en producción HTTPS) | `false` |
+| `COOKIE_SAME_SITE` | Atributo `SameSite` (`Lax` local, `None` en Render + Vercel) | `Lax` |
+| `RATE_LIMIT_ENABLED` | Activa el límite de peticiones en `/api/v1/auth/*` | `true` |
+| `AUTH_RATE_LIMIT_MAX` | Máximo de intentos por IP y endpoint por ventana | `15` |
+| `AUTH_RATE_LIMIT_WINDOW_SECONDS` | Duración de la ventana de rate limit en segundos | `60` |
 | `INITIAL_ACCOUNT_BALANCE` | Saldo inicial USD para cuentas demo recién registradas | `1000.0000` |
+
+## Despliegue en la nube (Neon + Render + Vercel)
+
+1. **Neon (PostgreSQL)**:
+   - Crea un proyecto en Neon y copia la conexión JDBC agregando `?sslmode=require`:
+     `jdbc:postgresql://<host>/<dbname>?sslmode=require`.
+2. **Render (Backend Docker)**:
+   - Importa este repositorio usando el blueprint [render.yaml](render.yaml) (`rootDir: backend`, `healthCheckPath: /actuator/health`).
+   - Completa las variables secretas: `DATABASE_URL`, `DB_USER`, `DB_PASS`, `JWT_SECRET` (mínimo 32 bytes aleatorios) y `CORS_ALLOWED_ORIGINS` (URL de Vercel, sin `/` final).
+   - `COOKIE_SECURE=true` y `COOKIE_SAME_SITE=None` ya vienen preconfigurados para HTTPS cross-origin.
+3. **Vercel (Frontend React + Vite)**:
+   - Importa el repositorio con `Root Directory = frontend`.
+   - Configura `VITE_API_BASE_URL` apuntando a tu servicio de Render (ej. `https://meridian-bank-backend.onrender.com`).
+   - `frontend/vercel.json` ya incluye rewrite SPA y cabeceras de seguridad (`CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`).
 
 ## Capturas
 
