@@ -1,8 +1,8 @@
 import '@testing-library/jest-dom/vitest';
 
-if (typeof globalThis.localStorage?.clear !== 'function') {
+function createInMemoryStorage(): Storage {
   const store = new Map<string, string>();
-  const mockStorage: Storage = {
+  return {
     get length() {
       return store.size;
     },
@@ -22,10 +22,14 @@ if (typeof globalThis.localStorage?.clear !== 'function') {
       store.set(key, String(value));
     },
   };
+}
 
-  Object.defineProperty(globalThis, 'localStorage', {
-    value: mockStorage,
-    configurable: true,
-    writable: true,
-  });
+for (const storageName of ['localStorage', 'sessionStorage'] as const) {
+  if (typeof globalThis[storageName]?.clear !== 'function') {
+    Object.defineProperty(globalThis, storageName, {
+      value: createInMemoryStorage(),
+      configurable: true,
+      writable: true,
+    });
+  }
 }
