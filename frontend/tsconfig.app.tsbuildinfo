@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/components/authscreen.tsx","./src/components/backendstatusbanner.tsx","./src/components/dashboard.tsx","./src/hooks/usebackendhealth.ts","./src/lib/api.ts","./src/types/api.ts"],"version":"5.7.3"}
