@@ -1,3 +1,4 @@
+import { localizeErrorMessage, localizeFieldErrors } from './errorMessages';
 import type {
   AccountSummaryResponse,
   ApiErrorResponse,
@@ -36,20 +37,20 @@ async function requestJson<T>(path: string, options: RequestInit = {}): Promise<
   });
 
   if (!response.ok) {
-    let message = `Error del servidor (${response.status})`;
-    let fieldErrors: Record<string, string> = {};
+    let rawMessage: string | undefined;
+    let rawFieldErrors: Record<string, string> | undefined;
     try {
       const data = (await response.json()) as Partial<ApiErrorResponse>;
-      if (data.message) {
-        message = data.message;
-      }
-      if (data.fieldErrors) {
-        fieldErrors = data.fieldErrors;
-      }
+      rawMessage = data.message;
+      rawFieldErrors = data.fieldErrors;
     } catch {
       // Ignore non-JSON error body
     }
-    throw new ApiError(response.status, message, fieldErrors);
+    throw new ApiError(
+      response.status,
+      localizeErrorMessage(rawMessage, response.status),
+      localizeFieldErrors(rawFieldErrors),
+    );
   }
 
   return (await response.json()) as T;
