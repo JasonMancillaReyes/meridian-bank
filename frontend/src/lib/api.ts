@@ -15,6 +15,15 @@ import type {
 const rawBaseUrl = import.meta.env.VITE_API_BASE_URL as string | undefined;
 export const API_BASE_URL = (rawBaseUrl && rawBaseUrl.trim() ? rawBaseUrl.trim() : 'http://localhost:8080').replace(/\/+$/, '');
 
+const AUTH_NO_REFRESH_PATHS = new Set([
+  '/api/v1/auth/login',
+  '/api/v1/auth/register',
+  '/api/v1/auth/refresh',
+  '/api/v1/auth/logout',
+]);
+
+let activeRefreshPromise: Promise<boolean> | null = null;
+
 export class ApiError extends Error {
   public readonly status: number;
   public readonly fieldErrors: Record<string, string>;
@@ -27,14 +36,51 @@ export class ApiError extends Error {
   }
 }
 
-async function requestJson<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function performSilentRefresh(): Promise<boolean> {
+  if (activeRefreshPromise) {
+    return activeRefreshPromise;
+  }
+
+  activeRefreshPromise = (async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+      return response.ok;
+    } catch {
+      return false;
+    } finally {
+      activeRefreshPromise = null;
+    }
+  })();
+
+  return activeRefreshPromise;
+}
+
+async function requestJson<T>(
+  path: string,
+  options: RequestInit = {},
+  allowRefresh = true,
+): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       ...(options.headers ?? {}),
     },
   });
+
+  if (response.status === 401 && allowRefresh && !AUTH_NO_REFRESH_PATHS.has(path)) {
+    const refreshed = await performSilentRefresh();
+    if (refreshed) {
+      return requestJson<T>(path, options, false);
+    }
+  }
 
   if (!response.ok) {
     let rawMessage: string | undefined;
@@ -51,6 +97,10 @@ async function requestJson<T>(path: string, options: RequestInit = {}): Promise<
       localizeErrorMessage(rawMessage, response.status),
       localizeFieldErrors(rawFieldErrors),
     );
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
   }
 
   return (await response.json()) as T;
@@ -83,26 +133,39 @@ export function loginUser(payload: LoginRequest): Promise<AuthResponse> {
   });
 }
 
-export function getMe(token: string): Promise<MeResponse> {
+export function refreshSession(): Promise<AuthResponse> {
+  return requestJson<AuthResponse>(
+    '/api/v1/auth/refresh',
+    {
+      method: 'POST',
+    },
+    false,
+  );
+}
+
+export function logoutUser(): Promise<void> {
+  return requestJson<void>(
+    '/api/v1/auth/logout',
+    {
+      method: 'POST',
+    },
+    false,
+  );
+}
+
+export function getMe(): Promise<MeResponse> {
   return requestJson<MeResponse>('/api/v1/auth/me', {
     method: 'GET',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
   });
 }
 
-export function getAccounts(token: string): Promise<AccountSummaryResponse[]> {
+export function getAccounts(): Promise<AccountSummaryResponse[]> {
   return requestJson<AccountSummaryResponse[]>('/api/v1/accounts', {
     method: 'GET',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
   });
 }
 
 export function getAccountTransactions(
-  token: string,
   accountId: string,
   page = 0,
   size = 10,
@@ -111,22 +174,17 @@ export function getAccountTransactions(
     `/api/v1/accounts/${encodeURIComponent(accountId)}/transactions?page=${page}&size=${size}`,
     {
       method: 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
     },
   );
 }
 
 export function createTransfer(
-  token: string,
   idempotencyKey: string,
   payload: TransferRequest,
 ): Promise<TransferResponse> {
   return requestJson<TransferResponse>('/api/v1/transfers', {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${token}`,
       'Idempotency-Key': idempotencyKey,
     },
     body: JSON.stringify(payload),

@@ -145,7 +145,7 @@ export function AuthScreen({
           <div className="auth-features">
             <div className="auth-feature">
               <ShieldCheck size={18} aria-hidden="true" />
-              <span>Autenticación JWT y contraseñas cifradas con BCrypt</span>
+              <span>Cookies HttpOnly, refresh token rotativo y contraseñas BCrypt</span>
             </div>
             <div className="auth-feature">
               <ArrowLeftRight size={18} aria-hidden="true" />

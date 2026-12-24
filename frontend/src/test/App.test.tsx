@@ -2,6 +2,31 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function mockUnauthenticatedHealth(healthOk = true) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    const url = String(input);
+    if (url.includes('/actuator/health')) {
+      return healthOk
+        ? Promise.resolve(jsonResponse({ status: 'UP' }))
+        : Promise.reject(new TypeError('Failed to fetch'));
+    }
+    if (url.includes('/api/v1/auth/me')) {
+      return Promise.resolve(jsonResponse({ status: 401, message: 'Unauthorized' }, 401));
+    }
+    if (url.includes('/api/v1/auth/refresh')) {
+      return Promise.resolve(jsonResponse({ status: 401, message: 'No refresh cookie' }, 401));
+    }
+    return Promise.resolve(jsonResponse({ status: 404 }, 404));
+  });
+}
+
 describe('Meridian Bank App', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -13,12 +38,7 @@ describe('Meridian Bank App', () => {
   });
 
   it('pings /actuator/health on mount and shows operational status when UP', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ status: 'UP' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
-    );
+    const fetchMock = mockUnauthenticatedHealth(true);
 
     render(<App />);
 
@@ -33,7 +53,7 @@ describe('Meridian Bank App', () => {
   });
 
   it('shows cold-start waking banner when /actuator/health fails', async () => {
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    mockUnauthenticatedHealth(false);
 
     render(<App />);
 
@@ -45,12 +65,7 @@ describe('Meridian Bank App', () => {
   });
 
   it('switches between login and register tabs via click and keyboard arrows', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ status: 'UP' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
-    );
+    mockUnauthenticatedHealth(true);
 
     render(<App />);
 
@@ -74,12 +89,7 @@ describe('Meridian Bank App', () => {
   });
 
   it('validates login fields client-side with accessible ARIA errors in Spanish', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ status: 'UP' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
-    );
+    const fetchMock = mockUnauthenticatedHealth(true);
 
     render(<App />);
 
@@ -99,24 +109,28 @@ describe('Meridian Bank App', () => {
     expect(passwordInput).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('El correo electrónico es obligatorio.')).toBeInTheDocument();
     expect(screen.getByText('La contraseña es obligatoria.')).toBeInTheDocument();
-    // Should not call login endpoint when client validation fails
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const loginCalls = fetchMock.mock.calls.filter((call) =>
+      String(call[0]).includes('/api/v1/auth/login'),
+    );
+    expect(loginCalls).toHaveLength(0);
   });
 
   it('localizes backend 401 login error to Spanish', async () => {
-    vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ status: 'UP' }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({ status: 401, message: 'Invalid email or password' }),
-          { status: 401, headers: { 'Content-Type': 'application/json' } },
-        ),
-      );
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes('/actuator/health')) {
+        return Promise.resolve(jsonResponse({ status: 'UP' }));
+      }
+      if (url.includes('/api/v1/auth/me') || url.includes('/api/v1/auth/refresh')) {
+        return Promise.resolve(jsonResponse({ status: 401, message: 'Unauthorized' }, 401));
+      }
+      if (url.includes('/api/v1/auth/login')) {
+        return Promise.resolve(
+          jsonResponse({ status: 401, message: 'Invalid email or password' }, 401),
+        );
+      }
+      return Promise.resolve(jsonResponse({ status: 404 }, 404));
+    });
 
     render(<App />);
 
@@ -137,5 +151,69 @@ describe('Meridian Bank App', () => {
         screen.getByText('El correo electrónico o la contraseña no son correctos.'),
       ).toBeInTheDocument();
     });
+  });
+
+  it('silently refreshes session on 401 and restores Dashboard via HttpOnly cookie', async () => {
+    let meCalls = 0;
+    const demoUser = {
+      id: 'u-1',
+      email: 'alice@example.com',
+      fullName: 'Alice Demo',
+      role: 'USER',
+      status: 'ACTIVE',
+    };
+    const demoAccount = {
+      id: 'acc-1',
+      accountNumber: 'MB-111122223333',
+      currency: 'USD',
+      balance: 850,
+      status: 'ACTIVE',
+    };
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes('/actuator/health')) {
+        return Promise.resolve(jsonResponse({ status: 'UP' }));
+      }
+      if (url.includes('/api/v1/auth/me')) {
+        meCalls += 1;
+        if (meCalls === 1) {
+          return Promise.resolve(jsonResponse({ status: 401, message: 'Expired' }, 401));
+        }
+        return Promise.resolve(jsonResponse({ user: demoUser, accounts: [demoAccount] }));
+      }
+      if (url.includes('/api/v1/auth/refresh')) {
+        return Promise.resolve(
+          jsonResponse({
+            accessToken: 'rotated',
+            tokenType: 'Bearer',
+            expiresIn: 900,
+            user: demoUser,
+            accounts: [demoAccount],
+          }),
+        );
+      }
+      if (url.includes('/api/v1/accounts/') && url.includes('/transactions')) {
+        return Promise.resolve(
+          jsonResponse({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }),
+        );
+      }
+      if (url.includes('/api/v1/accounts')) {
+        return Promise.resolve(jsonResponse([demoAccount]));
+      }
+      return Promise.resolve(jsonResponse({ status: 404 }, 404));
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Alice Demo')).toBeInTheDocument();
+    });
+
+    expect(localStorage.getItem('meridian_access_token')).toBeNull();
+    expect(sessionStorage.getItem('meridian_access_token')).toBeNull();
+    expect(
+      fetchMock.mock.calls.some((call) => String(call[0]).includes('/api/v1/auth/refresh')),
+    ).toBe(true);
   });
 });

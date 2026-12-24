@@ -54,7 +54,6 @@ describe('Dashboard states and transfer validation', () => {
 
     render(
       <Dashboard
-        token="jwt-token"
         user={demoUser}
         initialAccounts={[demoAccount]}
         healthStatus="up"
@@ -102,7 +101,6 @@ describe('Dashboard states and transfer validation', () => {
 
     render(
       <Dashboard
-        token="jwt-token"
         user={demoUser}
         initialAccounts={[demoAccount]}
         healthStatus="up"
@@ -131,7 +129,6 @@ describe('Dashboard states and transfer validation', () => {
     expect(screen.getByText(/Saldo insuficiente\. Disponible:/)).toBeInTheDocument();
     expect(destInput).toHaveAttribute('aria-invalid', 'true');
     expect(amountInput).toHaveAttribute('aria-invalid', 'true');
-    // Only the initial 2 GET requests should have occurred
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -171,7 +168,6 @@ describe('Dashboard states and transfer validation', () => {
 
     render(
       <Dashboard
-        token="jwt-token"
         user={demoUser}
         initialAccounts={[demoAccount]}
         healthStatus="up"
@@ -230,5 +226,6 @@ describe('Dashboard states and transfer validation', () => {
       String(call[0]).includes('/api/v1/transfers'),
     );
     expect(transferCalls).toHaveLength(1);
+    expect(transferCalls[0][1]).toMatchObject({ credentials: 'include' });
   });
 });
