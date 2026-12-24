@@ -25,26 +25,24 @@ export function useBackendHealth() {
 
     let disposed = false;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    let wakingTimer: ReturnType<typeof setTimeout> | undefined;
-    let tickTimer: ReturnType<typeof setInterval> | undefined;
     let currentController: AbortController | undefined;
 
-    const clearTimers = () => {
-      if (retryTimer) clearTimeout(retryTimer);
-      if (wakingTimer) clearTimeout(wakingTimer);
-      if (tickTimer) clearInterval(tickTimer);
-      if (currentController) currentController.abort();
-    };
-
-    tickTimer = setInterval(() => {
+    const tickTimer = setInterval(() => {
       if (disposed || activeRunRef.current !== runId) return;
       setElapsedSeconds(Math.floor((Date.now() - startedAtRef.current) / 1000));
     }, 1000);
 
-    wakingTimer = setTimeout(() => {
+    const wakingTimer = setTimeout(() => {
       if (disposed || activeRunRef.current !== runId) return;
       setStatus((prev) => (prev === 'checking' ? 'waking' : prev));
     }, WAKING_THRESHOLD_MS);
+
+    const clearTimers = () => {
+      if (retryTimer) clearTimeout(retryTimer);
+      clearTimeout(wakingTimer);
+      clearInterval(tickTimer);
+      if (currentController) currentController.abort();
+    };
 
     const ping = async () => {
       if (disposed || activeRunRef.current !== runId) return;
