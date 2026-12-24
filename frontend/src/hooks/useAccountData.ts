@@ -5,16 +5,11 @@ import type { AccountSummaryResponse, PagedResponse, TransactionResponse } from 
 const PAGE_SIZE = 10;
 
 interface UseAccountDataOptions {
-  token: string;
   initialAccounts: AccountSummaryResponse[];
   onUnauthorized: () => void;
 }
 
-export function useAccountData({
-  token,
-  initialAccounts,
-  onUnauthorized,
-}: UseAccountDataOptions) {
+export function useAccountData({ initialAccounts, onUnauthorized }: UseAccountDataOptions) {
   const [accounts, setAccounts] = useState<AccountSummaryResponse[]>(initialAccounts);
   const [txPage, setTxPage] = useState<PagedResponse<TransactionResponse> | null>(null);
   const [currentPage, setCurrentPage] = useState(0);
@@ -35,11 +30,11 @@ export function useAccountData({
       setLoadError(null);
 
       try {
-        const freshAccounts = await getAccounts(token);
+        const freshAccounts = await getAccounts();
         setAccounts(freshAccounts);
         const primary = freshAccounts[0];
         if (primary) {
-          const history = await getAccountTransactions(token, primary.id, pageToLoad, PAGE_SIZE);
+          const history = await getAccountTransactions(primary.id, pageToLoad, PAGE_SIZE);
           setTxPage(history);
         } else {
           setTxPage(null);
@@ -63,7 +58,7 @@ export function useAccountData({
         setIsLoadingTransactions(false);
       }
     },
-    [currentPage, onUnauthorized, token],
+    [currentPage, onUnauthorized],
   );
 
   useEffect(() => {

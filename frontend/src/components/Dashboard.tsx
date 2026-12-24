@@ -11,7 +11,6 @@ import { AccountHeroSkeleton } from './ui/Skeleton';
 import { StateCard } from './ui/StateCard';
 
 interface DashboardProps {
-  token: string;
   user: UserResponse;
   initialAccounts: AccountSummaryResponse[];
   healthStatus: BackendHealthStatus;
@@ -22,7 +21,6 @@ interface DashboardProps {
 }
 
 export function Dashboard({
-  token,
   user,
   initialAccounts,
   healthStatus,
@@ -41,7 +39,7 @@ export function Dashboard({
     isLoadingTransactions,
     loadError,
     refreshData,
-  } = useAccountData({ token, initialAccounts, onUnauthorized });
+  } = useAccountData({ initialAccounts, onUnauthorized });
 
   const activeAccount = accounts[0] ?? null;
   const showHeroSkeleton = useDelayedLoading(isLoadingInitial && !activeAccount, 150);
@@ -83,7 +81,6 @@ export function Dashboard({
 
         <div className="dashboard-grid">
           <TransferForm
-            token={token}
             activeAccount={activeAccount}
             onTransferComplete={handleTransferComplete}
             onUnauthorized={onUnauthorized}

@@ -15,6 +15,14 @@ spring:
 app:
   jwt:
     secret: test_only_jwt_secret_key_for_meridian_bank_at_least_32_bytes
-    expiration-seconds: 3600
+    expiration-seconds: 900
+    refresh-expiration-seconds: 604800
+  cookie:
+    secure: false
+    same-site: Lax
+  rate-limit:
+    enabled: true
+    auth-max-requests: 1000
+    window-seconds: 60
   account:
     initial-balance: 1000.0000

@@ -7,7 +7,6 @@ import { Button } from '../ui/Button';
 import { TextField } from '../ui/TextField';
 
 interface TransferFormProps {
-  token: string;
   activeAccount: AccountSummaryResponse | null;
   onTransferComplete: () => Promise<void>;
   onUnauthorized: () => void;
@@ -24,7 +23,6 @@ function generateIdempotencyKey(): string {
 }
 
 export function TransferForm({
-  token,
   activeAccount,
   onTransferComplete,
   onUnauthorized,
@@ -95,7 +93,7 @@ export function TransferForm({
     setTransferring(true);
 
     try {
-      const response = await createTransfer(token, idempotencyKeyRef.current, {
+      const response = await createTransfer(idempotencyKeyRef.current, {
         sourceAccountId: activeAccount.id,
         destinationAccountNumber: destinationNumber.trim().toUpperCase(),
         amount: Number(amount.trim()),

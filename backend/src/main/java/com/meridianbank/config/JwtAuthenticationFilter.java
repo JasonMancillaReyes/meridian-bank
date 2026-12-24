@@ -26,10 +26,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserRepository userRepository;
+    private final CookieService cookieService;
 
-    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            UserRepository userRepository,
+            CookieService cookieService) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
+        this.cookieService = cookieService;
     }
 
     @Override
@@ -38,19 +43,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
 
-        String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (authHeader == null || !authHeader.startsWith(BEARER_PREFIX)) {
-            filterChain.doFilter(request, response);
-            return;
-        }
-
         if (SecurityContextHolder.getContext().getAuthentication() != null) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        String token = authHeader.substring(BEARER_PREFIX.length()).trim();
-        if (token.isEmpty()) {
+        String token = extractToken(request);
+        if (token == null || token.isEmpty()) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -80,5 +79,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private String extractToken(HttpServletRequest request) {
+        String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (authHeader != null && authHeader.startsWith(BEARER_PREFIX)) {
+            String headerToken = authHeader.substring(BEARER_PREFIX.length()).trim();
+            if (!headerToken.isEmpty()) {
+                return headerToken;
+            }
+        }
+        return cookieService.extractCookie(request, CookieService.ACCESS_COOKIE_NAME).orElse(null);
     }
 }

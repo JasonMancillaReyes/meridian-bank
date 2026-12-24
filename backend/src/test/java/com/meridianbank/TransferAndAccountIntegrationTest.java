@@ -13,6 +13,7 @@ import com.meridianbank.entity.Account;
 import com.meridianbank.entity.AuditLog;
 import com.meridianbank.repository.AccountRepository;
 import com.meridianbank.repository.AuditLogRepository;
+import com.meridianbank.repository.RefreshTokenRepository;
 import com.meridianbank.repository.TransactionRepository;
 import com.meridianbank.repository.UserRepository;
 import java.math.BigDecimal;
@@ -53,9 +54,13 @@ class TransferAndAccountIntegrationTest {
     @Autowired
     private AuditLogRepository auditLogRepository;
 
+    @Autowired
+    private RefreshTokenRepository refreshTokenRepository;
+
     @BeforeEach
     void cleanDatabase() {
         auditLogRepository.deleteAll();
+        refreshTokenRepository.deleteAll();
         transactionRepository.deleteAll();
         accountRepository.deleteAll();
         userRepository.deleteAll();

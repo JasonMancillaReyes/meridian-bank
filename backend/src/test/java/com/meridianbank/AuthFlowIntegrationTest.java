@@ -13,6 +13,7 @@ import com.meridianbank.entity.AuditLog;
 import com.meridianbank.entity.User;
 import com.meridianbank.repository.AccountRepository;
 import com.meridianbank.repository.AuditLogRepository;
+import com.meridianbank.repository.RefreshTokenRepository;
 import com.meridianbank.repository.TransactionRepository;
 import com.meridianbank.repository.UserRepository;
 import java.math.BigDecimal;
@@ -53,11 +54,15 @@ class AuthFlowIntegrationTest {
     private AuditLogRepository auditLogRepository;
 
     @Autowired
+    private RefreshTokenRepository refreshTokenRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void cleanDatabase() {
         auditLogRepository.deleteAll();
+        refreshTokenRepository.deleteAll();
         transactionRepository.deleteAll();
         accountRepository.deleteAll();
         userRepository.deleteAll();
@@ -79,7 +84,7 @@ class AuthFlowIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.accessToken").isString())
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
-                .andExpect(jsonPath("$.expiresIn").value(3600))
+                .andExpect(jsonPath("$.expiresIn").value(900))
                 .andExpect(jsonPath("$.user.email").value("ada.lovelace@example.com"))
                 .andExpect(jsonPath("$.user.fullName").value("Ada Lovelace"))
                 .andExpect(jsonPath("$.user.role").value("USER"))

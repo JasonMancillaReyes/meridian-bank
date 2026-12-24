@@ -3,23 +3,16 @@ import { AuthScreen } from './components/AuthScreen';
 import { DashboardSkeleton } from './components/ui/Skeleton';
 import { useBackendHealth } from './hooks/useBackendHealth';
 import { useDelayedLoading } from './hooks/useDelayedLoading';
-import { ApiError, getMe } from './lib/api';
+import { ApiError, getMe, logoutUser } from './lib/api';
 import type { AccountSummaryResponse, AuthResponse, UserResponse } from './types/api';
 
-const TOKEN_STORAGE_KEY = 'meridian_access_token';
+const LEGACY_TOKEN_KEY = 'meridian_access_token';
 const LazyDashboard = lazy(() => import('./components/Dashboard'));
 
-function readStoredToken(): string | null {
+function clearLegacyClientTokens() {
   try {
-    return sessionStorage.getItem(TOKEN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function clearLegacyToken() {
-  try {
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+    sessionStorage.removeItem(LEGACY_TOKEN_KEY);
   } catch {
     // Ignore storage errors
   }
@@ -27,38 +20,32 @@ function clearLegacyToken() {
 
 export function App() {
   const health = useBackendHealth();
-  const [token, setToken] = useState<string | null>(() => readStoredToken());
   const [user, setUser] = useState<UserResponse | null>(null);
   const [accounts, setAccounts] = useState<AccountSummaryResponse[]>([]);
-  const [restoringSession, setRestoringSession] = useState<boolean>(() => Boolean(readStoredToken()));
+  const [restoringSession, setRestoringSession] = useState(true);
   const showRestoreSkeleton = useDelayedLoading(restoringSession, 150);
 
   const clearSession = useCallback(() => {
-    try {
-      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-    clearLegacyToken();
-    setToken(null);
+    clearLegacyClientTokens();
     setUser(null);
     setAccounts([]);
   }, []);
 
-  useEffect(() => {
-    clearLegacyToken();
-  }, []);
-
-  useEffect(() => {
-    if (!token || user) {
-      setRestoringSession(false);
-      return;
+  const handleLogout = useCallback(async () => {
+    try {
+      await logoutUser();
+    } catch {
+      // Clear local session state regardless of network result
+    } finally {
+      clearSession();
     }
+  }, [clearSession]);
 
+  useEffect(() => {
+    clearLegacyClientTokens();
     let cancelled = false;
-    setRestoringSession(true);
 
-    getMe(token)
+    getMe()
       .then((me) => {
         if (cancelled) return;
         setUser(me.user);
@@ -79,16 +66,10 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [clearSession, token, user]);
+  }, [clearSession]);
 
   const handleAuthenticated = (auth: AuthResponse) => {
-    try {
-      sessionStorage.setItem(TOKEN_STORAGE_KEY, auth.accessToken);
-    } catch {
-      // Ignore storage errors
-    }
-    clearLegacyToken();
-    setToken(auth.accessToken);
+    clearLegacyClientTokens();
     setUser(auth.user);
     setAccounts(auth.accounts);
   };
@@ -109,16 +90,15 @@ export function App() {
             </span>
           </main>
         )
-      ) : token && user ? (
+      ) : user ? (
         <Suspense fallback={<DashboardSkeleton />}>
           <LazyDashboard
-            token={token}
             user={user}
             initialAccounts={accounts}
             healthStatus={health.status}
             elapsedSeconds={health.elapsedSeconds}
             onRetryHealth={health.retry}
-            onLogout={clearSession}
+            onLogout={() => void handleLogout()}
             onUnauthorized={clearSession}
           />
         </Suspense>

@@ -20,6 +20,12 @@ const EXACT_MESSAGE_MAP: Record<string, string> = {
   'Concurrent modification detected; please retry with the same Idempotency-Key':
     'Se detectó un cambio simultáneo en la cuenta. Intenta nuevamente.',
   'Malformed request body': 'Los datos enviados no tienen un formato válido.',
+  'Too many authentication attempts. Please try again later.':
+    'Demasiados intentos. Espera un momento antes de volver a intentarlo.',
+  'Invalid or expired refresh token': 'Tu sesión ha expirado. Inicia sesión nuevamente.',
+  'Refresh token expired': 'Tu sesión ha expirado. Inicia sesión nuevamente.',
+  'Refresh token reuse detected':
+    'Detectamos un uso inválido de tu sesión y cerramos tus sesiones activas por seguridad.',
 };
 
 const FIELD_ERROR_MAP: Record<string, string> = {
@@ -55,6 +61,9 @@ export function localizeErrorMessage(message: string | undefined, status: number
   }
   if (status === 404) {
     return 'El recurso solicitado no fue encontrado.';
+  }
+  if (status === 429) {
+    return 'Demasiados intentos. Espera un momento antes de volver a intentarlo.';
   }
   if (status >= 500) {
     return 'El servidor encontró un problema temporal. Inténtalo nuevamente.';
