@@ -25,12 +25,6 @@ export function Topbar({ user, healthStatus, onLogout }: TopbarProps) {
         <BrandMark />
 
         <div className="topbar-right">
-          <nav className="topbar-nav" aria-label="Navegación principal">
-            <a href="#resumen">Resumen</a>
-            <a href="#transferencias">Transferencias</a>
-            <a href="#movimientos">Movimientos</a>
-          </nav>
-
           <BackendStatusPill status={healthStatus} />
 
           <div className="topbar-user">

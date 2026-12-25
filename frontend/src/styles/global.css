@@ -454,6 +454,69 @@ code {
   color: var(--text-muted);
 }
 
+/* Prefixed Account Number Input */
+.account-input-wrap {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  padding: 0 0.85rem;
+  gap: 0.65rem;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.account-input-wrap:focus-within {
+  background: var(--surface);
+  border-color: var(--ink);
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.account-input-wrap.input-error {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.account-input-wrap.input-error:focus-within {
+  border-color: var(--danger);
+  outline: 3px solid var(--danger);
+  outline-offset: 1px;
+}
+
+.account-prefix {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  padding-right: 0.65rem;
+  border-right: 1px solid var(--border);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.account-input-wrap input {
+  border: none;
+  padding: 0;
+  height: 100%;
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  background: transparent;
+  width: 100%;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-input-wrap input:focus-visible {
+  background: transparent;
+  outline: none;
+  border: none;
+}
+
 /* Prominent Amount Input */
 .amount-input-wrap {
   display: flex;
@@ -854,31 +917,6 @@ code {
   gap: 1.15rem;
   flex-wrap: wrap;
   min-width: 0;
-}
-
-.topbar-nav {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-}
-
-.topbar-nav a {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-  text-decoration: none;
-  padding: 0.35rem 0;
-  border-bottom: 2px solid transparent;
-  transition:
-    color 150ms ease,
-    border-color 150ms ease;
-}
-
-.topbar-nav a:hover {
-  color: var(--ink);
-  border-bottom-color: var(--ink);
 }
 
 .topbar-user {
@@ -1325,9 +1363,9 @@ code {
   .btn:active:not(:disabled),
   .auth-tab,
   .field input,
+  .account-input-wrap,
   .amount-input-wrap,
   .account-number-chip,
-  .topbar-nav a,
   .skip-link {
     transition: none;
     transform: none;
@@ -1373,10 +1411,6 @@ code {
 
   .dashboard-top-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .topbar-nav {
-    display: none;
   }
 }
 

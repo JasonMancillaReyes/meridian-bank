@@ -174,6 +174,10 @@ describe('Dashboard states and transfer validation', () => {
       expect(screen.getByText('Sin movimientos todavía')).toBeInTheDocument();
     });
 
+    expect(screen.queryByRole('link', { name: 'Resumen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Transferencias' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Movimientos' })).not.toBeInTheDocument();
+
     const destInput = screen.getByLabelText('Cuenta destino');
     const amountInput = screen.getByLabelText('Monto');
     const submitBtn = screen.getByRole('button', { name: 'Enviar transferencia' });
@@ -185,11 +189,17 @@ describe('Dashboard states and transfer validation', () => {
     fireEvent.click(submitBtn);
 
     expect(
-      screen.getByText('Formato inválido. Usa el formato MB- seguido de 12 dígitos.'),
+      screen.getByText('Ingresa los 12 dígitos de la cuenta destino.'),
     ).toBeInTheDocument();
     expect(screen.getByText(/Saldo insuficiente\. Disponible:/)).toBeInTheDocument();
     expect(destInput).toHaveAttribute('aria-invalid', 'true');
     expect(amountInput).toHaveAttribute('aria-invalid', 'true');
+
+    fireEvent.change(destInput, { target: { value: '111122223333' } });
+    fireEvent.click(submitBtn);
+    expect(
+      screen.getByText('No puedes transferir dinero a tu misma cuenta.'),
+    ).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -243,8 +253,14 @@ describe('Dashboard states and transfer validation', () => {
       expect(screen.getByText('Sin movimientos todavía')).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getByLabelText('Cuenta destino'), {
+    const destInput = screen.getByLabelText('Cuenta destino');
+    fireEvent.change(destInput, {
       target: { value: 'MB-999988887777' },
+    });
+    expect(destInput).toHaveValue('999988887777');
+
+    fireEvent.change(destInput, {
+      target: { value: '999988887777' },
     });
     fireEvent.change(screen.getByLabelText('Monto'), {
       target: { value: '50,25' },
@@ -292,7 +308,10 @@ describe('Dashboard states and transfer validation', () => {
     );
     expect(transferCalls).toHaveLength(1);
     expect(transferCalls[0][1]).toMatchObject({ credentials: 'include' });
-    expect(JSON.parse(String(transferCalls[0][1]?.body))).toMatchObject({ amount: 50.25 });
+    expect(JSON.parse(String(transferCalls[0][1]?.body))).toMatchObject({
+      destinationAccountNumber: 'MB-999988887777',
+      amount: 50.25,
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Hacer otra transferencia' }));
     expect(screen.getByLabelText('Cuenta destino')).toBeInTheDocument();

@@ -12,8 +12,12 @@ interface TransferFormProps {
   onUnauthorized: () => void;
 }
 
-const ACCOUNT_NUMBER_REGEX = /^MB-\d{12}$/;
+const ACCOUNT_DIGITS_REGEX = /^\d{12}$/;
 const NORMALIZED_AMOUNT_REGEX = /^\d+(\.\d{1,4})?$/;
+
+function extractAccountDigits(raw: string): string {
+  return raw.replace(/\D/g, '').slice(0, 12);
+}
 
 function generateIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -43,6 +47,9 @@ export function TransferForm({
   const submittingRef = useRef(false);
   const receiptHeadingRef = useRef<HTMLHeadingElement>(null);
 
+  const destId = useId();
+  const destHintId = `${destId}-hint`;
+  const destErrorId = `${destId}-error`;
   const amountId = useId();
   const amountHintId = `${amountId}-hint`;
   const amountErrorId = `${amountId}-error`;
@@ -59,14 +66,14 @@ export function TransferForm({
 
   const validate = (): Record<string, string> => {
     const errors: Record<string, string> = {};
-    const trimmedDest = destinationNumber.trim().toUpperCase();
+    const digits = extractAccountDigits(destinationNumber);
     const rawAmount = amount.trim();
 
-    if (!trimmedDest) {
+    if (!digits) {
       errors.destinationAccountNumber = 'Ingresa el número de cuenta destino.';
-    } else if (!ACCOUNT_NUMBER_REGEX.test(trimmedDest)) {
-      errors.destinationAccountNumber = 'Formato inválido. Usa el formato MB- seguido de 12 dígitos.';
-    } else if (activeAccount && trimmedDest === activeAccount.accountNumber) {
+    } else if (!ACCOUNT_DIGITS_REGEX.test(digits)) {
+      errors.destinationAccountNumber = 'Ingresa los 12 dígitos de la cuenta destino.';
+    } else if (activeAccount && `MB-${digits}` === activeAccount.accountNumber) {
       errors.destinationAccountNumber = 'No puedes transferir dinero a tu misma cuenta.';
     }
 
@@ -117,7 +124,7 @@ export function TransferForm({
     try {
       const response = await createTransfer(idempotencyKeyRef.current, {
         sourceAccountId: activeAccount.id,
-        destinationAccountNumber: destinationNumber.trim().toUpperCase(),
+        destinationAccountNumber: `MB-${extractAccountDigits(destinationNumber)}`,
         amount: parsedAmount,
         description: description.trim() || undefined,
       });
@@ -157,6 +164,13 @@ export function TransferForm({
     setFieldErrors({});
     resetIdempotencyKey();
   };
+
+  const destDescribedBy = [
+    fieldErrors.destinationAccountNumber ? destErrorId : null,
+    destHintId,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   const amountDescribedBy = [
     fieldErrors.amount ? amountErrorId : null,
@@ -212,25 +226,43 @@ export function TransferForm({
         <form className="form" onSubmit={(e) => void handleSubmit(e)} noValidate>
           {transferError && <Alert variant="error">{transferError}</Alert>}
 
-          <TextField
-            label="Cuenta destino"
-            name="destinationAccountNumber"
-            type="text"
-            inputMode="text"
-            autoComplete="off"
-            placeholder="MB-000000000000"
-            hint="Formato: MB- seguido de 12 dígitos"
-            value={destinationNumber}
-            error={fieldErrors.destinationAccountNumber}
-            onChange={(e) => {
-              setDestinationNumber(e.target.value);
-              if (fieldErrors.destinationAccountNumber) {
-                setFieldErrors((prev) => ({ ...prev, destinationAccountNumber: '' }));
-              }
-              resetIdempotencyKey();
-            }}
-            required
-          />
+          <div className="field">
+            <label htmlFor={destId}>Cuenta destino</label>
+            <div
+              className={`account-input-wrap ${fieldErrors.destinationAccountNumber ? 'input-error' : ''}`}
+            >
+              <span className="account-prefix" aria-hidden="true">
+                MB-
+              </span>
+              <input
+                id={destId}
+                name="destinationAccountNumber"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="000000000000"
+                value={destinationNumber}
+                aria-invalid={fieldErrors.destinationAccountNumber ? true : undefined}
+                aria-describedby={destDescribedBy || undefined}
+                onChange={(e) => {
+                  setDestinationNumber(extractAccountDigits(e.target.value));
+                  if (fieldErrors.destinationAccountNumber) {
+                    setFieldErrors((prev) => ({ ...prev, destinationAccountNumber: '' }));
+                  }
+                  resetIdempotencyKey();
+                }}
+                required
+              />
+            </div>
+            <span id={destHintId} className="field-hint">
+              Ingresa solo los 12 dígitos de la cuenta
+            </span>
+            {fieldErrors.destinationAccountNumber && (
+              <span id={destErrorId} className="field-error" role="alert">
+                {fieldErrors.destinationAccountNumber}
+              </span>
+            )}
+          </div>
 
           <div className="field">
             <label htmlFor={amountId}>Monto</label>
