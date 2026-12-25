@@ -1,12 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen';
-import { DashboardSkeleton } from './components/ui/Skeleton';
+import { AuthScreenSkeleton, DashboardSkeleton } from './components/ui/Skeleton';
 import { useBackendHealth } from './hooks/useBackendHealth';
 import { useDelayedLoading } from './hooks/useDelayedLoading';
 import { ApiError, getMe, logoutUser } from './lib/api';
 import type { AccountSummaryResponse, AuthResponse, UserResponse } from './types/api';
 
 const LEGACY_TOKEN_KEY = 'meridian_access_token';
+const SESSION_HINT_KEY = 'meridian_session_hint';
 const LazyDashboard = lazy(() => import('./components/Dashboard'));
 
 function clearLegacyClientTokens() {
@@ -18,15 +19,37 @@ function clearLegacyClientTokens() {
   }
 }
 
+function hasSessionHint(): boolean {
+  try {
+    return localStorage.getItem(SESSION_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setSessionHint(active: boolean) {
+  try {
+    if (active) {
+      localStorage.setItem(SESSION_HINT_KEY, '1');
+    } else {
+      localStorage.removeItem(SESSION_HINT_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function App() {
   const health = useBackendHealth();
   const [user, setUser] = useState<UserResponse | null>(null);
   const [accounts, setAccounts] = useState<AccountSummaryResponse[]>([]);
   const [restoringSession, setRestoringSession] = useState(true);
+  const [expectDashboard] = useState<boolean>(() => hasSessionHint());
   const showRestoreSkeleton = useDelayedLoading(restoringSession, 150);
 
   const clearSession = useCallback(() => {
     clearLegacyClientTokens();
+    setSessionHint(false);
     setUser(null);
     setAccounts([]);
   }, []);
@@ -48,6 +71,7 @@ export function App() {
     getMe()
       .then((me) => {
         if (cancelled) return;
+        setSessionHint(true);
         setUser(me.user);
         setAccounts(me.accounts);
       })
@@ -70,6 +94,7 @@ export function App() {
 
   const handleAuthenticated = (auth: AuthResponse) => {
     clearLegacyClientTokens();
+    setSessionHint(true);
     setUser(auth.user);
     setAccounts(auth.accounts);
   };
@@ -82,7 +107,19 @@ export function App() {
 
       {restoringSession ? (
         showRestoreSkeleton ? (
-          <DashboardSkeleton />
+          expectDashboard ? (
+            <DashboardSkeleton
+              healthStatus={health.status}
+              elapsedSeconds={health.elapsedSeconds}
+              onRetryHealth={health.retry}
+            />
+          ) : (
+            <AuthScreenSkeleton
+              healthStatus={health.status}
+              elapsedSeconds={health.elapsedSeconds}
+              onRetryHealth={health.retry}
+            />
+          )
         ) : (
           <main id="main-content" className="loading-screen" aria-busy="true">
             <span className="sr-only" role="status" aria-live="polite">

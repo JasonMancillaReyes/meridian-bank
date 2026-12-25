@@ -219,4 +219,49 @@ describe('Meridian Bank App', () => {
       fetchMock.mock.calls.some((call) => String(call[0]).includes('/api/v1/auth/refresh')),
     ).toBe(true);
   });
+
+  it('shows AuthScreenSkeleton during slow session restore when no session hint is set', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes('/actuator/health')) {
+        return Promise.resolve(jsonResponse({ status: 'UP' }));
+      }
+      return new Promise<Response>(() => {});
+    });
+
+    const { container } = render(<App />);
+
+    await waitFor(
+      () => {
+        expect(screen.getByText('Cargando Meridian Bank…')).toBeInTheDocument();
+      },
+      { timeout: 1000 },
+    );
+
+    expect(container.querySelector('.auth-page')).not.toBeNull();
+    expect(container.querySelector('.dashboard-shell')).toBeNull();
+  });
+
+  it('shows DashboardSkeleton during slow session restore when session hint is active', async () => {
+    localStorage.setItem('meridian_session_hint', '1');
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes('/actuator/health')) {
+        return Promise.resolve(jsonResponse({ status: 'UP' }));
+      }
+      return new Promise<Response>(() => {});
+    });
+
+    const { container } = render(<App />);
+
+    await waitFor(
+      () => {
+        expect(screen.getByText('Cargando tu panel de Meridian Bank…')).toBeInTheDocument();
+      },
+      { timeout: 1000 },
+    );
+
+    expect(container.querySelector('.dashboard-shell')).not.toBeNull();
+    expect(container.querySelector('.auth-page')).toBeNull();
+  });
 });
