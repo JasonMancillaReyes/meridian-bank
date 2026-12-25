@@ -36,7 +36,7 @@ export function AccountHeroSkeleton() {
       <div className="balance-bottom">
         <div className="account-meta">
           <Skeleton width="160px" height="16px" />
-          <Skeleton width="108px" height="36px" />
+          <Skeleton width="120px" height="36px" />
         </div>
         <div className="balance-footer-row">
           <Skeleton width="136px" height="12px" />

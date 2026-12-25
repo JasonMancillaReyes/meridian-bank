@@ -1026,7 +1026,7 @@ code {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  min-width: 108px;
+  min-width: 120px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   color: var(--ink);
