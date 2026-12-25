@@ -166,7 +166,7 @@ export function TransferForm({
     .join(' ');
 
   return (
-    <section className="card" aria-labelledby="transfer-heading">
+    <section id="transferencias" className="card" aria-labelledby="transfer-heading">
       <div className="card-header">
         <div>
           <h2 id="transfer-heading">Transferir dinero</h2>

@@ -86,12 +86,10 @@ export function TransactionHistory({
       : 'Consultando movimientos…';
 
   return (
-    <section className="card" aria-labelledby="history-heading">
+    <section id="movimientos" className="card" aria-labelledby="history-heading">
       <div className="card-header">
-        <div>
-          <h2 id="history-heading">Movimientos recientes</h2>
-          <p className="card-subtitle">{subtitle}</p>
-        </div>
+        <h2 id="history-heading">Movimientos recientes</h2>
+        <p className="card-subtitle">{subtitle}</p>
       </div>
 
       {loadError ? (

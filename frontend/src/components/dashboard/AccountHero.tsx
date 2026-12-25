@@ -27,9 +27,9 @@ export function AccountHero({ account, isRefreshing, onRefresh }: AccountHeroPro
   };
 
   return (
-    <section className="account-hero" aria-label="Resumen de cuenta">
-      <div className="account-hero-info">
-        <p className="account-label">Saldo disponible</p>
+    <section id="resumen" className="card balance-card" aria-label="Resumen de cuenta">
+      <div className="balance-top">
+        <h2 className="account-label">Saldo disponible</h2>
         <div className="account-balance tabular">
           <span className="sr-only">{balanceParts.full}</span>
           <span aria-hidden="true">
@@ -39,36 +39,40 @@ export function AccountHero({ account, isRefreshing, onRefresh }: AccountHeroPro
             )}
           </span>
         </div>
+      </div>
+
+      <div className="balance-bottom">
         <div className="account-meta">
+          <span className="account-number-text tabular">N° {account.accountNumber}</span>
           <button
             type="button"
             className={`account-number-chip ${copied ? 'is-copied' : ''}`}
             onClick={() => void handleCopyAccount()}
             aria-label={`Copiar número de cuenta ${account.accountNumber}`}
           >
-            <span>{copied ? 'Copiado' : account.accountNumber}</span>
-            {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+            {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+            <span>{copied ? 'Copiado' : 'Copiar'}</span>
           </button>
-          <span className="account-status-text">
-            Cuenta en {account.currency}, {statusLabel}
-          </span>
           <span className="sr-only" aria-live="polite">
             {copied ? 'Número de cuenta copiado al portapapeles' : ''}
           </span>
         </div>
-      </div>
 
-      <div className="account-actions">
-        <Button
-          variant="secondary"
-          size="sm"
-          loading={isRefreshing}
-          loadingText="Actualizando…"
-          onClick={onRefresh}
-        >
-          <RefreshCw size={14} aria-hidden="true" />
-          Actualizar
-        </Button>
+        <div className="balance-footer-row">
+          <span className="account-status-text">
+            Cuenta en {account.currency}, {statusLabel}
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            loading={isRefreshing}
+            loadingText="Actualizando…"
+            onClick={onRefresh}
+          >
+            <RefreshCw size={13} aria-hidden="true" />
+            Actualizar
+          </Button>
+        </div>
       </div>
     </section>
   );

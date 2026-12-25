@@ -209,7 +209,8 @@ describe('Meridian Bank App', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('Alice Demo')).toBeInTheDocument();
+      expect(screen.getByTitle('Alice Demo')).toBeInTheDocument();
+      expect(screen.getByText('Saldo disponible')).toBeInTheDocument();
     });
 
     expect(localStorage.getItem('meridian_access_token')).toBeNull();

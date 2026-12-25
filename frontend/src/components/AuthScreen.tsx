@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { ArrowLeftRight, History, Landmark, ShieldCheck } from 'lucide-react';
+import { ArrowLeftRight, History, ShieldCheck } from 'lucide-react';
 import type { BackendHealthStatus } from '../hooks/useBackendHealth';
 import { ApiError, loginUser, registerUser } from '../lib/api';
 import type { AuthResponse } from '../types/api';
 import { BackendStatusPill, BackendWakeupBanner } from './BackendStatusBanner';
 import { Alert } from './ui/Alert';
+import { BrandMark } from './ui/BrandMark';
 import { Button } from './ui/Button';
 import { TextField } from './ui/TextField';
 
@@ -129,12 +130,7 @@ export function AuthScreen({
   return (
     <div className="auth-page">
       <section className="auth-hero" aria-label="Presentación de Meridian Bank">
-        <div className="brand brand-light">
-          <span className="brand-mark brand-mark-gold">
-            <Landmark size={20} aria-hidden="true" />
-          </span>
-          <span>Meridian Bank</span>
-        </div>
+        <BrandMark light />
 
         <div className="auth-hero-copy">
           <h1>Tu dinero, claro y bajo control.</h1>
