@@ -37,13 +37,15 @@ describe('Meridian Bank App', () => {
     vi.restoreAllMocks();
   });
 
-  it('pings /actuator/health on mount and shows operational status when UP', async () => {
+  it('pings /actuator/health on mount and announces operational status to screen readers silently', async () => {
     const fetchMock = mockUnauthenticatedHealth(true);
 
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('Sistema operativo')).toBeInTheDocument();
+      const status = screen.getByText('Sistema operativo');
+      expect(status).toBeInTheDocument();
+      expect(status).toHaveClass('sr-only');
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
@@ -52,16 +54,16 @@ describe('Meridian Bank App', () => {
     );
   });
 
-  it('shows cold-start waking banner when /actuator/health fails', async () => {
+  it('shows simplified cold-start waking banner when /actuator/health fails', async () => {
     mockUnauthenticatedHealth(false);
 
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Despertando el servidor/i)).toBeInTheDocument();
+      expect(
+        screen.getByText('Estamos conectando. Puede tardar hasta un minuto.'),
+      ).toBeInTheDocument();
     });
-
-    expect(screen.getByText(/plan gratuito de Render/i)).toBeInTheDocument();
   });
 
   it('switches between login and register tabs via click and keyboard arrows', async () => {
@@ -82,7 +84,7 @@ describe('Meridian Bank App', () => {
 
     expect(registerTab).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByLabelText('Nombre completo')).toBeInTheDocument();
-    expect(screen.getByText(/\$1,000\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/US\$1\.000,00/)).toBeInTheDocument();
 
     fireEvent.keyDown(registerTab, { key: 'ArrowLeft' });
     expect(loginTab).toHaveAttribute('aria-selected', 'true');

@@ -77,6 +77,65 @@ describe('Dashboard states and transfer validation', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it('groups transactions by day, masks account number, and uses proper pluralization', async () => {
+    const nowIso = new Date().toISOString();
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([demoAccount]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            content: [
+              {
+                id: 'tx-1',
+                idempotencyKey: 'k-1',
+                type: 'TRANSFER',
+                direction: 'OUTGOING',
+                sourceAccountId: demoAccount.id,
+                sourceAccountNumber: demoAccount.accountNumber,
+                destinationAccountId: 'acc-2',
+                destinationAccountNumber: 'MB-999988884821',
+                amount: 120.5,
+                currency: 'USD',
+                status: 'COMPLETED',
+                description: 'Almuerzo equipo',
+                createdAt: nowIso,
+              },
+            ],
+            page: 0,
+            size: 10,
+            totalElements: 1,
+            totalPages: 1,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+
+    render(
+      <Dashboard
+        user={demoUser}
+        initialAccounts={[demoAccount]}
+        healthStatus="up"
+        elapsedSeconds={0}
+        onRetryHealth={() => {}}
+        onLogout={() => {}}
+        onUnauthorized={() => {}}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('1 movimiento')).toBeInTheDocument();
+    });
+
+    expect(screen.getByRole('heading', { name: 'Hoy' })).toBeInTheDocument();
+    expect(screen.getByText(/•••• 4821/)).toBeInTheDocument();
+    expect(screen.getByText(/MB-999988884821/)).toHaveClass('sr-only');
+  });
+
   it('validates account format, self-transfer, and insufficient balance before calling API', async () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
@@ -116,11 +175,13 @@ describe('Dashboard states and transfer validation', () => {
     });
 
     const destInput = screen.getByLabelText('Cuenta destino');
-    const amountInput = screen.getByLabelText('Monto (USD)');
+    const amountInput = screen.getByLabelText('Monto');
     const submitBtn = screen.getByRole('button', { name: 'Enviar transferencia' });
 
+    expect(amountInput).toHaveAttribute('aria-describedby');
+
     fireEvent.change(destInput, { target: { value: '12345' } });
-    fireEvent.change(amountInput, { target: { value: '9999' } });
+    fireEvent.change(amountInput, { target: { value: '9999,50' } });
     fireEvent.click(submitBtn);
 
     expect(
@@ -132,7 +193,7 @@ describe('Dashboard states and transfer validation', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('prevents double submission of transfer requests', async () => {
+  it('prevents double submission, accepts comma decimals, and shows focusable receipt', async () => {
     let resolveTransfer!: (res: Response) => void;
     const pendingTransfer = new Promise<Response>((resolve) => {
       resolveTransfer = resolve;
@@ -154,7 +215,7 @@ describe('Dashboard states and transfer validation', () => {
       )
       .mockImplementationOnce(() => pendingTransfer)
       .mockResolvedValueOnce(
-        new Response(JSON.stringify([{ ...demoAccount, balance: 450 }]), {
+        new Response(JSON.stringify([{ ...demoAccount, balance: 449.75 }]), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         }),
@@ -185,8 +246,8 @@ describe('Dashboard states and transfer validation', () => {
     fireEvent.change(screen.getByLabelText('Cuenta destino'), {
       target: { value: 'MB-999988887777' },
     });
-    fireEvent.change(screen.getByLabelText('Monto (USD)'), {
-      target: { value: '50' },
+    fireEvent.change(screen.getByLabelText('Monto'), {
+      target: { value: '50,25' },
     });
 
     const submitBtn = screen.getByRole('button', { name: 'Enviar transferencia' });
@@ -206,26 +267,34 @@ describe('Dashboard states and transfer validation', () => {
             sourceAccountId: demoAccount.id,
             sourceAccountNumber: demoAccount.accountNumber,
             destinationAccountNumber: 'MB-999988887777',
-            amount: 50,
+            amount: 50.25,
             currency: 'USD',
             description: null,
-            sourceBalanceAfter: 450,
+            sourceBalanceAfter: 449.75,
             createdAt: new Date().toISOString(),
-            idempotentReplay: false,
+            idempotentReplay: true,
           }),
-          { status: 201, headers: { 'Content-Type': 'application/json' } },
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
         ),
       );
     });
 
     await waitFor(() => {
-      expect(screen.getByText('Transferencia completada')).toBeInTheDocument();
+      const heading = screen.getByRole('heading', { name: 'Transferencia enviada' });
+      expect(heading).toBeInTheDocument();
+      expect(heading).toHaveFocus();
     });
+
+    expect(screen.getByText('Esta transferencia ya se había realizado')).toBeInTheDocument();
 
     const transferCalls = fetchMock.mock.calls.filter((call) =>
       String(call[0]).includes('/api/v1/transfers'),
     );
     expect(transferCalls).toHaveLength(1);
     expect(transferCalls[0][1]).toMatchObject({ credentials: 'include' });
+    expect(JSON.parse(String(transferCalls[0][1]?.body))).toMatchObject({ amount: 50.25 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hacer otra transferencia' }));
+    expect(screen.getByLabelText('Cuenta destino')).toBeInTheDocument();
   });
 });
