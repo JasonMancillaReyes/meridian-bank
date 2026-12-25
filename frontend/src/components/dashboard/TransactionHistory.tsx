@@ -1,6 +1,6 @@
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useDelayedLoading } from '../../hooks/useDelayedLoading';
-import { formatCurrency, formatDateTime } from '../../lib/api';
+import { formatCurrency, formatTime, maskAccountNumber } from '../../lib/api';
 import type { PagedResponse, TransactionResponse } from '../../types/api';
 import { Button } from '../ui/Button';
 import { TransactionListSkeleton } from '../ui/Skeleton';
@@ -15,6 +15,56 @@ interface TransactionHistoryProps {
   onRetry: () => void;
 }
 
+interface TransactionGroup {
+  key: string;
+  label: string;
+  items: TransactionResponse[];
+}
+
+function toLocalDayKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function formatGroupLabel(date: Date, today: Date, yesterday: Date): string {
+  const key = toLocalDayKey(date);
+  if (key === toLocalDayKey(today)) return 'Hoy';
+  if (key === toLocalDayKey(yesterday)) return 'Ayer';
+  const raw = new Intl.DateTimeFormat('es-CL', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+  return raw.replace(/\.$/, '').replace(/\sde\s/g, ' ').replace(/\./g, '');
+}
+
+function groupTransactionsByDay(transactions: TransactionResponse[]): TransactionGroup[] {
+  const today = new Date();
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  const groups: TransactionGroup[] = [];
+  const indexByKey = new Map<string, number>();
+
+  for (const tx of transactions) {
+    const date = new Date(tx.createdAt);
+    const key = toLocalDayKey(date);
+    const existingIndex = indexByKey.get(key);
+    if (existingIndex !== undefined) {
+      groups[existingIndex].items.push(tx);
+    } else {
+      indexByKey.set(key, groups.length);
+      groups.push({
+        key,
+        label: formatGroupLabel(date, today, yesterday),
+        items: [tx],
+      });
+    }
+  }
+
+  return groups;
+}
+
 export function TransactionHistory({
   txPage,
   currentPage,
@@ -25,20 +75,21 @@ export function TransactionHistory({
 }: TransactionHistoryProps) {
   const showSkeleton = useDelayedLoading(isLoading && !txPage, 150);
   const totalPages = txPage?.totalPages ?? 0;
+  const groups = txPage ? groupTransactionsByDay(txPage.content) : [];
+
+  const subtitle = loadError
+    ? 'Error al consultar historial'
+    : txPage
+      ? txPage.totalElements === 1
+        ? '1 movimiento'
+        : `${txPage.totalElements} movimientos`
+      : 'Consultando movimientos…';
 
   return (
-    <section className="card" aria-labelledby="history-heading">
+    <section id="movimientos" className="card" aria-labelledby="history-heading">
       <div className="card-header">
-        <div>
-          <h2 id="history-heading">Movimientos recientes</h2>
-          <p className="card-subtitle">
-            {loadError
-              ? 'Error al consultar historial'
-              : txPage
-                ? `${txPage.totalElements} movimiento(s)`
-                : 'Consultando movimientos…'}
-          </p>
-        </div>
+        <h2 id="history-heading">Movimientos recientes</h2>
+        <p className="card-subtitle">{subtitle}</p>
       </div>
 
       {loadError ? (
@@ -62,39 +113,52 @@ export function TransactionHistory({
         />
       ) : (
         <>
-          <div className="tx-list" aria-busy={isLoading || undefined}>
-            {txPage.content.map((tx) => {
-              const isOutgoing = tx.direction === 'OUTGOING';
-              const counterparty = isOutgoing
-                ? tx.destinationAccountNumber ?? 'Cuenta externa'
-                : tx.sourceAccountNumber ?? 'Cuenta externa';
-              return (
-                <article key={tx.id} className="tx-item">
-                  <div className="tx-left">
-                    <span className={`tx-icon ${isOutgoing ? 'out' : 'in'}`}>
-                      {isOutgoing ? (
-                        <ArrowUpRight size={18} aria-hidden="true" />
-                      ) : (
-                        <ArrowDownLeft size={18} aria-hidden="true" />
-                      )}
-                    </span>
-                    <div className="tx-details">
-                      <span className="tx-title">
-                        {tx.description ||
-                          (isOutgoing ? 'Transferencia enviada' : 'Transferencia recibida')}
-                      </span>
-                      <span className="tx-meta">
-                        {isOutgoing ? 'Para' : 'De'} {counterparty} · {formatDateTime(tx.createdAt)}
-                      </span>
-                    </div>
-                  </div>
-                  <span className={`tx-amount tabular ${isOutgoing ? 'out' : 'in'}`}>
-                    {isOutgoing ? '-' : '+'}
-                    {formatCurrency(tx.amount, tx.currency)}
-                  </span>
-                </article>
-              );
-            })}
+          <div className="tx-groups" aria-busy={isLoading || undefined}>
+            {groups.map((group) => (
+              <div key={group.key} className="tx-group">
+                <h3 className="tx-group-heading">{group.label}</h3>
+                <div className="tx-list">
+                  {group.items.map((tx) => {
+                    const isOutgoing = tx.direction === 'OUTGOING';
+                    const counterparty = isOutgoing
+                      ? tx.destinationAccountNumber ?? 'Cuenta externa'
+                      : tx.sourceAccountNumber ?? 'Cuenta externa';
+                    const masked = maskAccountNumber(counterparty);
+                    const time = formatTime(tx.createdAt);
+                    const preposition = isOutgoing ? 'Para' : 'De';
+                    return (
+                      <article key={tx.id} className="tx-item">
+                        <span className={`tx-icon ${isOutgoing ? 'out' : 'in'}`}>
+                          {isOutgoing ? (
+                            <ArrowUpRight size={18} aria-hidden="true" />
+                          ) : (
+                            <ArrowDownLeft size={18} aria-hidden="true" />
+                          )}
+                        </span>
+                        <div className="tx-details">
+                          <span className="tx-title">
+                            {tx.description ||
+                              (isOutgoing ? 'Transferencia enviada' : 'Transferencia recibida')}
+                          </span>
+                          <span className="tx-meta" title={counterparty}>
+                            <span aria-hidden="true">
+                              {preposition} {masked}, {time}
+                            </span>
+                            <span className="sr-only">
+                              {preposition} cuenta {counterparty}, {time}
+                            </span>
+                          </span>
+                        </div>
+                        <span className={`tx-amount tabular ${isOutgoing ? 'out' : 'in'}`}>
+                          {isOutgoing ? '-' : '+'}
+                          {formatCurrency(tx.amount, tx.currency)}
+                        </span>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
 
           {totalPages > 1 && (

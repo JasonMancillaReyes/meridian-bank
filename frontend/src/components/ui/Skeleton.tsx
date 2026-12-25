@@ -2,7 +2,6 @@ interface SkeletonProps {
   width?: string;
   height?: string;
   variant?: 'line' | 'circle' | 'pill';
-  onDark?: boolean;
   className?: string;
 }
 
@@ -10,14 +9,12 @@ export function Skeleton({
   width = '100%',
   height = '14px',
   variant = 'line',
-  onDark = false,
   className = '',
 }: SkeletonProps) {
   const classes = [
     'skeleton',
     variant === 'circle' ? 'skeleton-circle' : '',
     variant === 'pill' ? 'skeleton-pill' : '',
-    onDark ? 'skeleton-on-dark' : '',
     className,
   ]
     .filter(Boolean)
@@ -28,18 +25,23 @@ export function Skeleton({
 
 export function AccountHeroSkeleton() {
   return (
-    <section className="account-hero" aria-busy="true" aria-live="polite">
+    <section className="card balance-card" aria-busy="true" aria-live="polite">
       <span className="sr-only">Cargando información de cuenta…</span>
-      <div className="account-hero-info skeleton-stack">
-        <Skeleton width="128px" height="12px" onDark />
-        <Skeleton width="210px" height="44px" onDark />
-        <div className="skeleton-row">
-          <Skeleton width="165px" height="34px" variant="line" onDark />
-          <Skeleton width="96px" height="28px" variant="pill" onDark />
+      <div className="balance-top">
+        <div className="account-label">
+          <Skeleton width="132px" height="12px" />
         </div>
+        <Skeleton width="240px" height="58px" />
       </div>
-      <div className="account-actions">
-        <Skeleton width="108px" height="36px" onDark />
+      <div className="balance-bottom">
+        <div className="account-meta">
+          <Skeleton width="160px" height="16px" />
+          <Skeleton width="120px" height="36px" />
+        </div>
+        <div className="balance-footer-row">
+          <Skeleton width="136px" height="12px" />
+          <Skeleton width="104px" height="36px" />
+        </div>
       </div>
     </section>
   );
@@ -47,20 +49,25 @@ export function AccountHeroSkeleton() {
 
 export function TransactionListSkeleton({ rows = 4 }: { rows?: number }) {
   return (
-    <div className="tx-list" aria-busy="true" aria-live="polite">
+    <div className="tx-groups" aria-busy="true" aria-live="polite">
       <span className="sr-only">Cargando movimientos recientes…</span>
-      {Array.from({ length: rows }, (_, idx) => (
-        <div key={idx} className="tx-skeleton-item">
-          <div className="tx-skeleton-left">
-            <Skeleton width="38px" height="38px" variant="circle" />
-            <div className="tx-skeleton-lines">
-              <Skeleton width={idx % 2 === 0 ? '62%' : '48%'} height="14px" />
-              <Skeleton width={idx % 2 === 0 ? '78%' : '65%'} height="12px" />
-            </div>
-          </div>
-          <Skeleton width="84px" height="16px" />
+      <div className="tx-group">
+        <div className="tx-group-heading">
+          <Skeleton width="68px" height="12px" />
         </div>
-      ))}
+        <div className="tx-list">
+          {Array.from({ length: rows }, (_, idx) => (
+            <div key={idx} className="tx-skeleton-item">
+              <Skeleton width="38px" height="38px" variant="circle" />
+              <div className="tx-skeleton-lines">
+                <Skeleton width={idx % 2 === 0 ? '48%' : '38%'} height="14px" />
+                <Skeleton width={idx % 2 === 0 ? '60%' : '50%'} height="12px" />
+              </div>
+              <Skeleton width="84px" height="16px" />
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -72,46 +79,49 @@ export function DashboardSkeleton() {
       <header className="topbar">
         <div className="topbar-inner">
           <div className="skeleton-row">
-            <Skeleton width="36px" height="36px" variant="circle" />
-            <Skeleton width="124px" height="18px" />
+            <Skeleton width="20px" height="20px" variant="pill" />
+            <Skeleton width="136px" height="14px" />
           </div>
           <div className="topbar-right">
-            <Skeleton width="132px" height="28px" variant="pill" />
-            <Skeleton width="110px" height="32px" />
+            <Skeleton width="34px" height="34px" variant="pill" />
+            <Skeleton width="112px" height="36px" />
           </div>
         </div>
       </header>
 
       <main id="main-content" className="dashboard-main">
-        <AccountHeroSkeleton />
+        <div className="dashboard-top-grid">
+          <AccountHeroSkeleton />
 
-        <div className="dashboard-grid">
           <section className="card">
-            <div className="skeleton-stack" style={{ marginBottom: '1.1rem' }}>
-              <Skeleton width="145px" height="18px" />
-              <Skeleton width="180px" height="12px" />
+            <div className="card-header">
+              <Skeleton width="145px" height="12px" />
+              <Skeleton width="150px" height="12px" />
             </div>
             <div className="form">
               <div className="skeleton-stack">
                 <Skeleton width="100px" height="12px" />
-                <Skeleton width="100%" height="44px" />
+                <Skeleton width="100%" height="42px" />
               </div>
               <div className="skeleton-stack">
-                <Skeleton width="90px" height="12px" />
-                <Skeleton width="100%" height="44px" />
-              </div>
-              <div className="skeleton-stack">
+                <Skeleton width="64px" height="12px" />
+                <Skeleton width="100%" height="60px" />
                 <Skeleton width="140px" height="12px" />
-                <Skeleton width="100%" height="44px" />
+              </div>
+              <div className="skeleton-stack">
+                <Skeleton width="120px" height="12px" />
+                <Skeleton width="100%" height="42px" />
               </div>
               <Skeleton width="100%" height="44px" />
             </div>
           </section>
+        </div>
 
+        <div className="dashboard-bottom">
           <section className="card">
-            <div className="skeleton-stack" style={{ marginBottom: '1rem' }}>
-              <Skeleton width="165px" height="18px" />
-              <Skeleton width="110px" height="12px" />
+            <div className="card-header">
+              <Skeleton width="165px" height="12px" />
+              <Skeleton width="90px" height="12px" />
             </div>
             <TransactionListSkeleton rows={4} />
           </section>

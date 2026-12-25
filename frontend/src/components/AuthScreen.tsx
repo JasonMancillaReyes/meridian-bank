@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { ArrowLeftRight, Landmark, ShieldCheck, Zap } from 'lucide-react';
+import { ArrowLeftRight, History, ShieldCheck } from 'lucide-react';
 import type { BackendHealthStatus } from '../hooks/useBackendHealth';
 import { ApiError, loginUser, registerUser } from '../lib/api';
 import type { AuthResponse } from '../types/api';
 import { BackendStatusPill, BackendWakeupBanner } from './BackendStatusBanner';
 import { Alert } from './ui/Alert';
+import { BrandMark } from './ui/BrandMark';
 import { Button } from './ui/Button';
 import { TextField } from './ui/TextField';
 
@@ -129,38 +130,41 @@ export function AuthScreen({
   return (
     <div className="auth-page">
       <section className="auth-hero" aria-label="Presentación de Meridian Bank">
-        <div className="brand brand-light">
-          <span className="brand-mark brand-mark-gold">
-            <Landmark size={20} aria-hidden="true" />
-          </span>
-          <span>Meridian Bank</span>
-        </div>
+        <BrandMark light />
 
         <div className="auth-hero-copy">
-          <h1>Banca digital moderna, clara y segura.</h1>
-          <p>
-            Administra tu saldo en USD, envía transferencias instantáneas protegidas con
-            idempotencia y revisa cada movimiento en tiempo real.
+          <h1>Tu dinero, claro y bajo control.</h1>
+          <p className="auth-hero-lead">
+            Revisa tu saldo, transfiere en USD y sigue cada movimiento.
           </p>
-          <div className="auth-features">
-            <div className="auth-feature">
+          <ul className="auth-features">
+            <li className="auth-feature">
               <ShieldCheck size={18} aria-hidden="true" />
-              <span>Cookies HttpOnly, refresh token rotativo y contraseñas BCrypt</span>
-            </div>
-            <div className="auth-feature">
+              <span>Sesión protegida</span>
+            </li>
+            <li className="auth-feature">
               <ArrowLeftRight size={18} aria-hidden="true" />
-              <span>Transferencias atómicas con bloqueo optimista e idempotencia</span>
-            </div>
-            <div className="auth-feature">
-              <Zap size={18} aria-hidden="true" />
-              <span>Precalentamiento automático del servidor en la nube</span>
-            </div>
-          </div>
+              <span>Sin cobros duplicados si reintentas</span>
+            </li>
+            <li className="auth-feature">
+              <History size={18} aria-hidden="true" />
+              <span>Historial de todos tus movimientos</span>
+            </li>
+          </ul>
         </div>
 
-        <p className="auth-hero-footer">
-          Entorno de demostración · Java 21 · Spring Boot · PostgreSQL · React
-        </p>
+        <div className="auth-preview-card" aria-hidden="true">
+          <div className="auth-preview-top">
+            <span className="auth-preview-label">Saldo disponible</span>
+            <span className="auth-preview-tag">Ejemplo</span>
+          </div>
+          <div className="auth-preview-balance tabular">
+            US$2.450<span className="auth-preview-decimals">,00</span>
+          </div>
+          <span className="auth-preview-meta">Cuenta en USD, activa</span>
+        </div>
+
+        <p className="auth-hero-footer">Proyecto de demostración. El dinero es ficticio.</p>
       </section>
 
       <main id="main-content" className="auth-panel">
@@ -285,8 +289,8 @@ export function AuthScreen({
 
             {mode === 'register' && (
               <div className="demo-note">
-                Al crear tu cuenta recibirás automáticamente una cuenta en USD con{' '}
-                <strong>$1,000.00</strong> de saldo inicial para probar transferencias.
+                Al crear tu cuenta recibirás <strong>US$1.000,00</strong> ficticios para probar
+                transferencias.
               </div>
             )}
           </div>

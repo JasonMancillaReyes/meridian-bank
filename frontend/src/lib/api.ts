@@ -200,9 +200,50 @@ export function formatCurrency(amount: number, currency = 'USD'): string {
   }).format(amount);
 }
 
+export function formatCurrencyParts(
+  amount: number,
+  currency = 'USD',
+): { whole: string; decimals: string; full: string } {
+  const formatter = new Intl.NumberFormat('es-CL', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const parts = formatter.formatToParts(amount);
+  const decimalIdx = parts.findIndex((p) => p.type === 'decimal');
+  if (decimalIdx === -1) {
+    const full = formatter.format(amount);
+    return { whole: full, decimals: '', full };
+  }
+  const whole = parts
+    .slice(0, decimalIdx)
+    .map((p) => p.value)
+    .join('');
+  const decimals = parts
+    .slice(decimalIdx)
+    .map((p) => p.value)
+    .join('');
+  return { whole, decimals, full: `${whole}${decimals}` };
+}
+
 export function formatDateTime(iso: string): string {
   return new Intl.DateTimeFormat('es-CL', {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(iso));
+}
+
+export function formatTime(iso: string): string {
+  return new Intl.DateTimeFormat('es-CL', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(iso));
+}
+
+export function maskAccountNumber(accountNumber: string): string {
+  const trimmed = accountNumber.trim();
+  if (trimmed.length < 4) return trimmed;
+  return `•••• ${trimmed.slice(-4)}`;
 }

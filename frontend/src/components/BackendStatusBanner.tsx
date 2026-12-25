@@ -1,5 +1,6 @@
-import { RefreshCw, WifiOff, CheckCircle2, Loader2 } from 'lucide-react';
+import { Loader2, RefreshCw, WifiOff } from 'lucide-react';
 import type { BackendHealthStatus } from '../hooks/useBackendHealth';
+import { Button } from './ui/Button';
 
 interface BackendStatusProps {
   status: BackendHealthStatus;
@@ -10,8 +11,7 @@ interface BackendStatusProps {
 export function BackendStatusPill({ status }: { status: BackendHealthStatus }) {
   if (status === 'up') {
     return (
-      <span className="status-pill status-up" role="status">
-        <CheckCircle2 size={14} aria-hidden="true" />
+      <span className="sr-only" role="status">
         Sistema operativo
       </span>
     );
@@ -27,7 +27,7 @@ export function BackendStatusPill({ status }: { status: BackendHealthStatus }) {
   return (
     <span className="status-pill status-waking" role="status">
       <Loader2 size={14} className="spin" aria-hidden="true" />
-      {status === 'waking' ? 'Despertando servidor…' : 'Verificando…'}
+      {status === 'waking' ? 'Conectando…' : 'Verificando…'}
     </span>
   );
 }
@@ -44,16 +44,13 @@ export function BackendWakeupBanner({ status, elapsedSeconds, onRetry }: Backend
           <WifiOff size={18} aria-hidden="true" />
         </div>
         <div className="wakeup-content">
-          <strong>No pudimos conectar con el servidor</strong>
-          <p>
-            Verifica que el backend esté encendido en Docker o que la variable{' '}
-            <code>VITE_API_BASE_URL</code> apunte a la URL correcta.
-          </p>
+          <strong>Sin conexión</strong>
+          <p>No pudimos conectar. Revisa tu internet y reintenta.</p>
         </div>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>
+        <Button variant="secondary" size="sm" onClick={onRetry}>
           <RefreshCw size={14} aria-hidden="true" />
           Reintentar
-        </button>
+        </Button>
       </div>
     );
   }
@@ -64,12 +61,8 @@ export function BackendWakeupBanner({ status, elapsedSeconds, onRetry }: Backend
         <Loader2 size={18} className="spin" aria-hidden="true" />
       </div>
       <div className="wakeup-content">
-        <strong>Despertando el servidor ({elapsedSeconds}s)</strong>
-        <p>
-          En el plan gratuito de Render el backend se suspende por inactividad y puede tardar
-          entre 30 y 60 segundos en responder. Estamos haciendo ping automático a{' '}
-          <code>/actuator/health</code>.
-        </p>
+        <strong>Conectando ({elapsedSeconds}s)</strong>
+        <p>Estamos conectando. Puede tardar hasta un minuto.</p>
       </div>
     </div>
   );

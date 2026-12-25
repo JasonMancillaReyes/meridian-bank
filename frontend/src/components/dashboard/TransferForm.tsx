@@ -1,5 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react';
-import { Send } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Check, Send } from 'lucide-react';
 import { ApiError, createTransfer, formatCurrency } from '../../lib/api';
 import type { AccountSummaryResponse, TransferResponse } from '../../types/api';
 import { Alert } from '../ui/Alert';
@@ -13,13 +13,17 @@ interface TransferFormProps {
 }
 
 const ACCOUNT_NUMBER_REGEX = /^MB-\d{12}$/;
-const AMOUNT_REGEX = /^\d+(\.\d{1,4})?$/;
+const NORMALIZED_AMOUNT_REGEX = /^\d+(\.\d{1,4})?$/;
 
 function generateIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
   return `tx-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function normalizeAmountInput(raw: string): string {
+  return raw.trim().replace(',', '.');
 }
 
 export function TransferForm({
@@ -37,6 +41,17 @@ export function TransferForm({
 
   const idempotencyKeyRef = useRef<string>(generateIdempotencyKey());
   const submittingRef = useRef(false);
+  const receiptHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  const amountId = useId();
+  const amountHintId = `${amountId}-hint`;
+  const amountErrorId = `${amountId}-error`;
+
+  useEffect(() => {
+    if (receipt) {
+      receiptHeadingRef.current?.focus();
+    }
+  }, [receipt]);
 
   const resetIdempotencyKey = () => {
     idempotencyKeyRef.current = generateIdempotencyKey();
@@ -45,7 +60,7 @@ export function TransferForm({
   const validate = (): Record<string, string> => {
     const errors: Record<string, string> = {};
     const trimmedDest = destinationNumber.trim().toUpperCase();
-    const trimmedAmount = amount.trim();
+    const rawAmount = amount.trim();
 
     if (!trimmedDest) {
       errors.destinationAccountNumber = 'Ingresa el número de cuenta destino.';
@@ -55,16 +70,22 @@ export function TransferForm({
       errors.destinationAccountNumber = 'No puedes transferir dinero a tu misma cuenta.';
     }
 
-    if (!trimmedAmount) {
+    if (!rawAmount) {
       errors.amount = 'Ingresa el monto a transferir.';
-    } else if (!AMOUNT_REGEX.test(trimmedAmount)) {
-      errors.amount = 'Ingresa un monto positivo con máximo 4 decimales.';
     } else {
-      const parsed = Number(trimmedAmount);
-      if (!Number.isFinite(parsed) || parsed < 0.01) {
-        errors.amount = 'El monto mínimo de transferencia es 0,01.';
-      } else if (activeAccount && parsed > activeAccount.balance) {
-        errors.amount = `Saldo insuficiente. Disponible: ${formatCurrency(activeAccount.balance, activeAccount.currency)}.`;
+      const commaCount = (rawAmount.match(/,/g) ?? []).length;
+      const dotCount = (rawAmount.match(/\./g) ?? []).length;
+      const normalized = normalizeAmountInput(rawAmount);
+
+      if (commaCount + dotCount > 1 || !NORMALIZED_AMOUNT_REGEX.test(normalized)) {
+        errors.amount = 'Ingresa un monto positivo con máximo 4 decimales.';
+      } else {
+        const parsed = Number(normalized);
+        if (!Number.isFinite(parsed) || parsed < 0.01) {
+          errors.amount = 'El monto mínimo de transferencia es 0,01.';
+        } else if (activeAccount && parsed > activeAccount.balance) {
+          errors.amount = `Saldo insuficiente. Disponible: ${formatCurrency(activeAccount.balance, activeAccount.currency)}.`;
+        }
       }
     }
 
@@ -80,13 +101,14 @@ export function TransferForm({
     if (!activeAccount || submittingRef.current) return;
 
     setTransferError(null);
-    setReceipt(null);
 
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setFieldErrors(validationErrors);
       return;
     }
+
+    const parsedAmount = Number(normalizeAmountInput(amount));
 
     setFieldErrors({});
     submittingRef.current = true;
@@ -96,7 +118,7 @@ export function TransferForm({
       const response = await createTransfer(idempotencyKeyRef.current, {
         sourceAccountId: activeAccount.id,
         destinationAccountNumber: destinationNumber.trim().toUpperCase(),
-        amount: Number(amount.trim()),
+        amount: parsedAmount,
         description: description.trim() || undefined,
       });
 
@@ -120,7 +142,7 @@ export function TransferForm({
         }
       } else {
         setTransferError(
-          'Error de red al enviar la transferencia. Puedes reintentar de forma segura: conservamos la misma clave de idempotencia.',
+          'No pudimos confirmar el envío. Puedes reintentar sin que se cobre dos veces.',
         );
       }
     } finally {
@@ -129,103 +151,152 @@ export function TransferForm({
     }
   };
 
+  const handleResetForNewTransfer = () => {
+    setReceipt(null);
+    setTransferError(null);
+    setFieldErrors({});
+    resetIdempotencyKey();
+  };
+
+  const amountDescribedBy = [
+    fieldErrors.amount ? amountErrorId : null,
+    activeAccount ? amountHintId : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <section className="card" aria-labelledby="transfer-heading">
+    <section id="transferencias" className="card" aria-labelledby="transfer-heading">
       <div className="card-header">
         <div>
           <h2 id="transfer-heading">Transferir dinero</h2>
-          <p className="card-subtitle">Protegido con Idempotency-Key</p>
+          <p className="card-subtitle">Envía a otra cuenta Meridian</p>
         </div>
       </div>
 
-      <form className="form" onSubmit={(e) => void handleSubmit(e)} noValidate>
-        {transferError && <Alert variant="error">{transferError}</Alert>}
+      {receipt ? (
+        <div className="receipt" role="status" aria-live="polite">
+          <div className="receipt-badge" aria-hidden="true">
+            <Check size={24} strokeWidth={2.5} />
+          </div>
+          <h3 ref={receiptHeadingRef} tabIndex={-1} className="receipt-title">
+            Transferencia enviada
+          </h3>
+          {receipt.idempotentReplay && (
+            <p className="receipt-replay-note">Esta transferencia ya se había realizado</p>
+          )}
+          <div className="receipt-amount tabular">
+            {formatCurrency(receipt.amount, receipt.currency)}
+          </div>
+          <dl className="receipt-rows">
+            <div className="receipt-row">
+              <dt>Destino</dt>
+              <dd className="tabular">{receipt.destinationAccountNumber}</dd>
+            </div>
+            <div className="receipt-row">
+              <dt>Saldo actual</dt>
+              <dd className="tabular">
+                {formatCurrency(receipt.sourceBalanceAfter, receipt.currency)}
+              </dd>
+            </div>
+            <div className="receipt-row">
+              <dt>Referencia</dt>
+              <dd className="tabular">{receipt.transactionId.slice(0, 8)}</dd>
+            </div>
+          </dl>
+          <Button variant="secondary" fullWidth onClick={handleResetForNewTransfer}>
+            Hacer otra transferencia
+          </Button>
+        </div>
+      ) : (
+        <form className="form" onSubmit={(e) => void handleSubmit(e)} noValidate>
+          {transferError && <Alert variant="error">{transferError}</Alert>}
 
-        {receipt && (
-          <Alert variant="success">
-            <strong>
-              Transferencia {receipt.idempotentReplay ? 'recuperada (idempotente)' : 'completada'}
-            </strong>
-            <span>
-              Enviaste {formatCurrency(receipt.amount, receipt.currency)} a{' '}
-              <code>{receipt.destinationAccountNumber}</code>.
-            </span>
-            <span className="tabular">
-              Saldo actual: {formatCurrency(receipt.sourceBalanceAfter, receipt.currency)}
-            </span>
-            <span>
-              Ref: <code>{receipt.transactionId.slice(0, 8)}</code>
-            </span>
-          </Alert>
-        )}
+          <TextField
+            label="Cuenta destino"
+            name="destinationAccountNumber"
+            type="text"
+            inputMode="text"
+            autoComplete="off"
+            placeholder="MB-000000000000"
+            hint="Formato: MB- seguido de 12 dígitos"
+            value={destinationNumber}
+            error={fieldErrors.destinationAccountNumber}
+            onChange={(e) => {
+              setDestinationNumber(e.target.value);
+              if (fieldErrors.destinationAccountNumber) {
+                setFieldErrors((prev) => ({ ...prev, destinationAccountNumber: '' }));
+              }
+              resetIdempotencyKey();
+            }}
+            required
+          />
 
-        <TextField
-          label="Cuenta destino"
-          name="destinationAccountNumber"
-          type="text"
-          inputMode="text"
-          autoComplete="off"
-          placeholder="MB-000000000000"
-          hint="Formato: MB- seguido de 12 dígitos"
-          value={destinationNumber}
-          error={fieldErrors.destinationAccountNumber}
-          onChange={(e) => {
-            setDestinationNumber(e.target.value);
-            if (fieldErrors.destinationAccountNumber) {
-              setFieldErrors((prev) => ({ ...prev, destinationAccountNumber: '' }));
-            }
-            resetIdempotencyKey();
-          }}
-          required
-        />
+          <div className="field">
+            <label htmlFor={amountId}>Monto</label>
+            <div className={`amount-input-wrap ${fieldErrors.amount ? 'input-error' : ''}`}>
+              <span className="amount-prefix" aria-hidden="true">
+                US$
+              </span>
+              <input
+                id={amountId}
+                name="amount"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0,00"
+                value={amount}
+                aria-invalid={fieldErrors.amount ? true : undefined}
+                aria-describedby={amountDescribedBy || undefined}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  if (fieldErrors.amount) {
+                    setFieldErrors((prev) => ({ ...prev, amount: '' }));
+                  }
+                  resetIdempotencyKey();
+                }}
+                required
+              />
+            </div>
+            {activeAccount && (
+              <span id={amountHintId} className="field-hint tabular">
+                Disponible: {formatCurrency(activeAccount.balance, activeAccount.currency)}
+              </span>
+            )}
+            {fieldErrors.amount && (
+              <span id={amountErrorId} className="field-error" role="alert">
+                {fieldErrors.amount}
+              </span>
+            )}
+          </div>
 
-        <TextField
-          label="Monto (USD)"
-          name="amount"
-          type="number"
-          inputMode="decimal"
-          min="0.01"
-          step="0.01"
-          placeholder="0.00"
-          className="tabular"
-          value={amount}
-          error={fieldErrors.amount}
-          onChange={(e) => {
-            setAmount(e.target.value);
-            if (fieldErrors.amount) {
-              setFieldErrors((prev) => ({ ...prev, amount: '' }));
-            }
-            resetIdempotencyKey();
-          }}
-          required
-        />
+          <TextField
+            label="Descripción (opcional)"
+            name="description"
+            type="text"
+            maxLength={255}
+            placeholder="Ej. Pago arriendo"
+            value={description}
+            error={fieldErrors.description}
+            onChange={(e) => {
+              setDescription(e.target.value);
+              resetIdempotencyKey();
+            }}
+          />
 
-        <TextField
-          label="Descripción (opcional)"
-          name="description"
-          type="text"
-          maxLength={255}
-          placeholder="Ej. Pago arriendo"
-          value={description}
-          error={fieldErrors.description}
-          onChange={(e) => {
-            setDescription(e.target.value);
-            resetIdempotencyKey();
-          }}
-        />
-
-        <Button
-          type="submit"
-          variant="primary"
-          fullWidth
-          loading={transferring}
-          loadingText="Enviando…"
-          disabled={!activeAccount}
-        >
-          <Send size={15} aria-hidden="true" />
-          Enviar transferencia
-        </Button>
-      </form>
+          <Button
+            type="submit"
+            variant="primary"
+            fullWidth
+            loading={transferring}
+            loadingText="Enviando…"
+            disabled={!activeAccount}
+          >
+            <Send size={15} aria-hidden="true" />
+            Enviar transferencia
+          </Button>
+        </form>
+      )}
     </section>
   );
 }

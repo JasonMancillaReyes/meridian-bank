@@ -60,32 +60,34 @@ export function Dashboard({
           onRetry={onRetryHealth}
         />
 
-        {activeAccount ? (
-          <AccountHero
-            account={activeAccount}
-            isRefreshing={isRefreshing}
-            onRefresh={() => void refreshData(currentPage)}
-          />
-        ) : showHeroSkeleton ? (
-          <AccountHeroSkeleton />
-        ) : loadError ? (
-          <section className="card">
-            <StateCard
-              variant="error"
-              title="No pudimos cargar tu cuenta"
-              description={loadError}
-              onRetry={() => void refreshData(currentPage)}
+        <div className="dashboard-top-grid">
+          {activeAccount ? (
+            <AccountHero
+              account={activeAccount}
+              isRefreshing={isRefreshing}
+              onRefresh={() => void refreshData(currentPage)}
             />
-          </section>
-        ) : null}
+          ) : showHeroSkeleton ? (
+            <AccountHeroSkeleton />
+          ) : loadError ? (
+            <section id="resumen" className="card">
+              <StateCard
+                variant="error"
+                title="No pudimos cargar tu cuenta"
+                description={loadError}
+                onRetry={() => void refreshData(currentPage)}
+              />
+            </section>
+          ) : null}
 
-        <div className="dashboard-grid">
           <TransferForm
             activeAccount={activeAccount}
             onTransferComplete={handleTransferComplete}
             onUnauthorized={onUnauthorized}
           />
+        </div>
 
+        <div className="dashboard-bottom">
           <TransactionHistory
             txPage={txPage}
             currentPage={currentPage}
