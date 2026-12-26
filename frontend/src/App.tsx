@@ -1,6 +1,6 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen';
-import { AuthScreenSkeleton, DashboardSkeleton } from './components/ui/Skeleton';
+import { DashboardSkeleton } from './components/ui/Skeleton';
 import { useBackendHealth } from './hooks/useBackendHealth';
 import { useDelayedLoading } from './hooks/useDelayedLoading';
 import { ApiError, getMe, logoutUser } from './lib/api';
@@ -43,11 +43,13 @@ export function App() {
   const health = useBackendHealth();
   const [user, setUser] = useState<UserResponse | null>(null);
   const [accounts, setAccounts] = useState<AccountSummaryResponse[]>([]);
-  const [restoringSession, setRestoringSession] = useState(true);
   const [expectDashboard] = useState<boolean>(() => hasSessionHint());
+  const [restoringSession, setRestoringSession] = useState<boolean>(() => hasSessionHint());
+  const authenticatedManuallyRef = useRef(false);
   const showRestoreSkeleton = useDelayedLoading(restoringSession, 150);
 
   const clearSession = useCallback(() => {
+    authenticatedManuallyRef.current = false;
     clearLegacyClientTokens();
     setSessionHint(false);
     setUser(null);
@@ -70,13 +72,13 @@ export function App() {
 
     getMe()
       .then((me) => {
-        if (cancelled) return;
+        if (cancelled || authenticatedManuallyRef.current) return;
         setSessionHint(true);
         setUser(me.user);
         setAccounts(me.accounts);
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (cancelled || authenticatedManuallyRef.current) return;
         if (err instanceof ApiError && err.status === 401) {
           clearSession();
         }
@@ -93,6 +95,7 @@ export function App() {
   }, [clearSession]);
 
   const handleAuthenticated = (auth: AuthResponse) => {
+    authenticatedManuallyRef.current = true;
     clearLegacyClientTokens();
     setSessionHint(true);
     setUser(auth.user);
@@ -105,21 +108,13 @@ export function App() {
         Saltar al contenido principal
       </a>
 
-      {restoringSession ? (
+      {restoringSession && expectDashboard ? (
         showRestoreSkeleton ? (
-          expectDashboard ? (
-            <DashboardSkeleton
-              healthStatus={health.status}
-              elapsedSeconds={health.elapsedSeconds}
-              onRetryHealth={health.retry}
-            />
-          ) : (
-            <AuthScreenSkeleton
-              healthStatus={health.status}
-              elapsedSeconds={health.elapsedSeconds}
-              onRetryHealth={health.retry}
-            />
-          )
+          <DashboardSkeleton
+            healthStatus={health.status}
+            elapsedSeconds={health.elapsedSeconds}
+            onRetryHealth={health.retry}
+          />
         ) : (
           <main id="main-content" className="loading-screen" aria-busy="true">
             <span className="sr-only" role="status" aria-live="polite">

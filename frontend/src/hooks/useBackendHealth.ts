@@ -4,7 +4,7 @@ import { checkHealth } from '../lib/api';
 export type BackendHealthStatus = 'checking' | 'waking' | 'up' | 'offline';
 
 const WAKING_THRESHOLD_MS = 1200;
-const RETRY_INTERVAL_MS = 4000;
+const RETRY_INTERVAL_MS = 2500;
 const MAX_WAIT_MS = 90000;
 
 export function useBackendHealth() {

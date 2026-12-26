@@ -46,6 +46,16 @@ class ActuatorHealthCorsTest {
     }
 
     @Test
+    void livenessProbeReturnsUpPubliclyWithCors() throws Exception {
+        mockMvc.perform(get("/actuator/health/liveness")
+                        .header(HttpHeaders.ORIGIN, ALLOWED_ORIGIN))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, ALLOWED_ORIGIN))
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.components").doesNotExist());
+    }
+
+    @Test
     void healthEndpointHandlesCorsPreflight() throws Exception {
         mockMvc.perform(options("/actuator/health")
                         .header(HttpHeaders.ORIGIN, ALLOWED_ORIGIN)

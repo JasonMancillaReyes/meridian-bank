@@ -1,10 +1,16 @@
 spring:
   application:
     name: meridian-bank-backend
+  jmx:
+    enabled: false
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/meridian_bank}
     username: ${DB_USER:meridian_user}
     password: ${DB_PASS:}
+    hikari:
+      minimum-idle: 1
+      maximum-pool-size: 5
+      connection-timeout: 15000
   jpa:
     hibernate:
       ddl-auto: validate
@@ -45,3 +51,5 @@ management:
   endpoint:
     health:
       show-details: never
+      probes:
+        enabled: true

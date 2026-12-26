@@ -220,7 +220,7 @@ describe('Meridian Bank App', () => {
     ).toBe(true);
   });
 
-  it('shows AuthScreenSkeleton during slow session restore when no session hint is set', async () => {
+  it('renders AuthScreen immediately without blocking when no session hint is set', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = String(input);
       if (url.includes('/actuator/health')) {
@@ -231,15 +231,12 @@ describe('Meridian Bank App', () => {
 
     const { container } = render(<App />);
 
-    await waitFor(
-      () => {
-        expect(screen.getByText('Cargando Meridian Bank…')).toBeInTheDocument();
-      },
-      { timeout: 1000 },
-    );
-
-    expect(container.querySelector('.auth-page')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Ingresar' })).toBeInTheDocument();
     expect(container.querySelector('.dashboard-shell')).toBeNull();
+
+    await waitFor(() => {
+      expect(screen.getByText('Sistema operativo')).toBeInTheDocument();
+    });
   });
 
   it('shows DashboardSkeleton during slow session restore when session hint is active', async () => {
